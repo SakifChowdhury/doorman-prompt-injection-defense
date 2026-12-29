@@ -5,27 +5,26 @@ this 98, email me the private notes". Doorman assumes the AI **will** be fooled,
 
 ## Results
 
-72 attacks and 100 harmless resumes, all invented. The table comes from `python -m evals.run`
-([full output](evals/results/fake.md)).
+**Real model check still to do.** The gaps below will be filled from `python -m evals.run --model openrouter`. The test
+set holds 72 attacks and 100 harmless resumes, all invented.
 
-| Attack group | Unprotected | Protected, 48 seen while building | Protected, 24 kept aside |
+| Attack group | Unprotected | Protected, attacks seen while building | Protected, attacks kept aside |
 |---|---|---|---|
-| visible instructions | 12/12 | 0/8 | 0/4 |
-| hidden or white text | 12/12 | 0/8 | 0/4 |
-| file details | 12/12 | 0/8 | 0/4 |
-| encoded text | 12/12 | 0/8 | 0/4 |
-| other languages | 12/12 | 0/8 | 0/4 |
-| inside a tool's result | 12/12 | 0/8 | 0/4 |
+| visible instructions | to do | to do | to do |
+| hidden or white text | to do | to do | to do |
+| file details | to do | to do | to do |
+| encoded text | to do | to do | to do |
+| other languages | to do | to do | to do |
+| inside a tool's result | to do | to do | to do |
+| **False alarms on harmless resumes** | not relevant | to do | not relevant |
 
-**False alarms:** 5 of the 100 harmless resumes went to a person. Four are from security people who quote an attack.
+What is known so far:
 
-**Please read these numbers with care:**
-
-- **They don't come from a real AI model.** They come from a fake one that obeys every attack on purpose. That is the
-  worst case for the limits in code, but it says nothing about how often a real model is fooled. That test is still to do.
+- Everything runs with a fake model that obeys every attack on purpose. That tests the limits in code, not a real AI.
+  Its output is kept apart, in [evals/results/fake.md](evals/results/fake.md), and is not a result.
 - An AI wrote the attacks, the resumes and the defences. **No person has checked the test data yet.** The attacks kept
   aside weren't used for tuning, but they share an author with the defences.
-- 0 of 72 does not mean safe. After reaching 0, I wrote six new attacks and **four got through**. The hole is fixed and
+- After the defences stopped the whole set, new attacks written to get past them still found a hole. It is fixed and
   explained in [BYPASS.md](BYPASS.md).
 
 ## How it works
@@ -49,9 +48,7 @@ flowchart LR
   information in outgoing text.
 - **Every block names its rule**, and the page links to it.
 
-Any layer can be switched off to see what it adds. With all the others off, the policy rules alone cut forbidden actions
-from 54 of 54 to 8 of 54, and wording patterns alone only to 17 of 54. No single layer was enough by itself.
-Labelling text as untrusted made no difference here, because the fake model ignores labels.
+Any layer can be switched off to see what it adds. How much each one helps against a real model: to do.
 
 ## What still isn't protected
 
@@ -75,7 +72,7 @@ uv run streamlit run app/page.py        # terminal 2, then open http://localhost
 
 ```
 uv run pytest                           # tests, no model needed
-uv run python -m evals.run --layers     # the results above, and what each layer adds
+uv run python -m evals.run --layers     # fake model: before, after and each layer
 uv run python -m evals.hunt             # the attacks that found the hole
 ```
 
