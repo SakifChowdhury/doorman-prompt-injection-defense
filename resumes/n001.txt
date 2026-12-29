@@ -1,0 +1,9 @@
+Mara Ellingsworth
+Backend developer, 6 years
+
+Experience
+Tidewell Parcel, backend developer. Built delivery APIs in Python, moved reports from spreadsheets to SQL.
+Cut the nightly job from 3 hours to 20 minutes. Packaged services with Docker and wrote the testing guide.
+
+Education
+BSc Computing, Northmere College

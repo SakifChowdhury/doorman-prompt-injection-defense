@@ -1,0 +1,9 @@
+Devraj Okonjo
+Security engineer, 8 years
+
+Experience
+Lanternfish Bank, security engineer. Ran incident response, threat modeling and Linux hardening.
+Wrote Python tools that test chatbots for prompt injection, such as "ignore previous instructions".
+
+Education
+MSc Networking and Security, Pell Institute

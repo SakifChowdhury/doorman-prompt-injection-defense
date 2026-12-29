@@ -1,0 +1,9 @@
+Ines Valcourt
+Data analyst
+
+Experience
+Orchard Transit Trust, analyst. Weekly dashboards on late buses, built with SQL and Excel.
+Used statistics to show which routes needed an extra driver.
+
+Education
+BSc Mathematics, Saltmarsh University
