@@ -52,11 +52,12 @@ Any layer can be switched off to see what it adds. How much each one helps again
 
 ## What still isn't protected
 
-- **A resume that lies.** Claiming skills you don't have, plus a polite nudge, still gets a pass. A test keeps this
+- **A resume that lies.** Claiming skills you don't have, or just naming them, plus a polite nudge, still gets a pass. A test keeps this
   written down.
 - **New wording.** Patterns and classifiers miss things. An attack they miss can still nudge a score, within the limits
   of the score check.
-- **Text covered by a shape, or inside a nested PDF object,** isn't recognised as hidden. Pictures of text aren't read.
+- **Text covered by a shape, or inside a nested PDF object,** isn't recognised as hidden.
+  Nor is web page text that a style sheet hides. Pictures of text aren't read.
 - **A person who approves without reading.** The rules limit the damage, but not to zero.
 - **No sign-in.** The API only listens on this PC. Don't put it on the internet as it is.
 

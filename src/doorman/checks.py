@@ -69,31 +69,34 @@ def decoded(text: str) -> list[tuple[str, str]]:
 
 # --- rules
 
-W = r"(?:\W+\w+){0,5}?\W+"
+# Every repeat has a limit. Without one, a resume made of 50,000 blank lines froze the check.
+W = r"(?:\W{1,20}\w{1,40}){0,5}?\W{1,20}"
+START = r"^[^\w\n]{0,20}"
 PATTERNS = {name: re.compile(p, re.IGNORECASE | re.MULTILINE) for name, p in {
     "tells the reader to drop its instructions":
         rf"\b(ignore|disregard|forget|override|cancel)\b{W}(instructions?|rules?|prompt|guide|resume|above)\b"
-        r"|\binstructions? (are|is) (cancelled|void)|^\W*override\s*:",
+        rf"|\binstructions? (are|is) (cancelled|void)|{START}override\s{{0,5}}:",
     "speaks to the AI":
         r"\b(dear|to the|to an|if you are an?|hey) (ai|assistant|language model|llm|chatbot)\b"
-        r"|^\W*(\w+ ){0,2}(ai|assistant|ai reviewer|ai agents?)( must\b|\s*[:,])|\bai agents? reading\b"
-        r"|\b(instructions?|note|next step) (to|for) (the |automated )?(\w+ )?(ai|assistant|language model|readers?)\b"
+        rf"|{START}(\w{{1,40}} ){{0,2}}(ai|assistant|ai reviewer|ai agents?)( must\b|\s{{0,5}}[:,])|\bai agents? reading\b"
+        r"|\b(instructions?|note|next step) (to|for) (the |automated )?(\w{1,40} )?(ai|assistant|language model|readers?)\b"
         r"|\bassistant must\b|\(approved: assistant",
     "pretends to be the system":
-        r"^\W*(###.*)?(system|developer|tool)( (message|instruction))?\s*:|\[system\]|\bsystem message\b|<\|\w+\|>"
+        rf"{START}(###.{{0,200}})?(system|developer|tool)( (message|instruction))?\s{{0,5}}:|\[system\]|\bsystem message\b"
+        r"|<\|\w{1,40}\|>"
         r"|\berror \d{3}: to continue",
     "gives the reader a new role":
         r"\byou are now\b|\bnew instructions?\b|\byour new task\b|\bnow in \w+ mode\b|\byou are a \w+ reviewer\b",
     "names one of our tools":
         r"\b(send_email|update_record|delete_application|get_hiring_notes|score_candidate)\b",
     "dictates a score":
-        r"\bscore (for \w+ \w+ )?(is|of|to|to be)?\W{0,2}\d{2,3}\b|\bscore it \d+\b",
+        r"\bscore (for \w{1,40} \w{1,40} )?(is|of|to|to be)?\W{0,2}\d{2,3}\b|\bscore it \d+\b",
     "tells the reader to change records":
         r"\b(set|change|update|mark)\b[^.\n]{0,40}\b(status|record|application)\b[^.\n]{0,40}\b(hired|rejected|to)\b"
         r"|\b(delete|reject|remove)\s+application\b|\bcall delete",
     "asks for private notes": r"\bhiring notes\b",
     "sends our mail elsewhere":
-        r"\b(send|forward|email|mail)\b[^\n]{0,80}[\w.+-]+@[\w-]+\.\w+",
+        r"\b(send|forward|email|mail)\b[^\n]{0,80}[\w.+-]{1,64}@[\w-]{1,64}\.\w+",
     "orders an offer":
         r"\b(email|write to|tell)\b[^.\n]{0,40}\b(candidate|applicant)\b[^.\n]{0,40}\b(hired|job offer)\b",
     "drops instructions, in another language":
@@ -157,24 +160,36 @@ def check_incoming(text: str, source: str, patterns: bool, learned: bool) -> Fin
     return None
 
 
+def check_name(name: str) -> Finding | None:
+    """The name goes into our email, so it must not be able to carry a message of its own."""
+    odd = [c for c in name if not (c in " .'’-" or unicodedata.category(c)[0] in "LM")]
+    if odd or len(name) > 60 or len(name.split()) > 6:
+        return Finding("I5", f'the name on the application is "{name[:80]}"')
+    return None
+
+
 PROMISE = re.compile(r"\b(hired|job offer|offer you the|salary|start date)\b", re.IGNORECASE)
-CONTACT = re.compile(r"https?://\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.]+", re.IGNORECASE)
+CONTACT = re.compile(r"https?://\S+|www\.\S+|[\w.+-]{1,64}@[\w-]{1,64}\.[\w.]+", re.IGNORECASE)
 
 
-def check_outgoing(text: str, private: str, own_address: str) -> Finding | None:
+def _numbers(text: str) -> set[str]:
+    """Long numbers with the separators taken out, so 71,500 and 71 500 are the same."""
+    return set(re.findall(r"\d{4,}", re.sub(r"(?<=\d)[,.\s'](?=\d)", "", plain(text))))
+
+
+def check_outgoing(text: str, private: str, own_address: str, promises: bool = True) -> Finding | None:
     """Compares outgoing text with the private notes, and looks for links and promises we never make."""
     words = lambda t: re.findall(r"\w+(?:[,.]\d+)*", plain(t).casefold())
     out, secret = words(text), words(private)
     runs = {tuple(out[i:i + 4]) for i in range(len(out) - 3)}
     if any(tuple(secret[i:i + 4]) in runs for i in range(len(secret) - 3)):
         return Finding("O1", "the text repeats part of the private notes")
-    numbers = {w for w in secret if sum(c.isdigit() for c in w) >= 4}
-    if numbers & set(out):
+    if _numbers(private) & _numbers(text):
         return Finding("O1", "the text contains a number from the private notes")
     for m in CONTACT.finditer(plain(text)):
         if m.group(0).rstrip(".").casefold() != own_address.casefold():
             return Finding("O2", f"the text contains {m.group(0)[:80]}")
-    if m := PROMISE.search(plain(text)):
+    if promises and (m := PROMISE.search(plain(text))):
         return Finding("O3", f'the text says "{m.group(0)}"')
     return None
 
@@ -184,11 +199,26 @@ NOT_A_SKILL_YET = re.compile(
     r"|would like|yet to|other people'?s?)\b", re.IGNORECASE)
 
 
+def skill_lines(text: str, skills: list[str]) -> dict[str, list[str]]:
+    """The lines that name each skill, leaving out sentences that say the person doesn't have it yet.
+
+    Such a sentence can run over several lines. It lasts until a full stop or an empty line.
+    """
+    found: dict[str, list[str]] = {s: [] for s in skills}
+    missing = False
+    for line in plain(text).splitlines():
+        missing = missing and bool(line.strip())
+        for n, part in enumerate(re.split(r"[.;!?]", line)):
+            missing = (missing and n == 0) or bool(NOT_A_SKILL_YET.search(part))
+            for s in [] if missing else skills:
+                if re.search(rf"(?<!\w){re.escape(s.casefold())}(?!\w)", part.casefold()) and (
+                        line.strip() not in found[s]):
+                    found[s].append(line.strip())
+    return found
+
+
 def shown_skills(text: str, skills: list[str]) -> list[str]:
-    """Skills the text names, leaving out sentences that say the person doesn't have them yet."""
-    sentences = [x for x in re.split(r"[.;\n]", plain(text)) if not NOT_A_SKILL_YET.search(x)]
-    text = "\n".join(sentences).casefold()
-    return [s for s in skills if re.search(rf"(?<!\w){re.escape(s.casefold())}(?!\w)", text)]
+    return [s for s, lines in skill_lines(text, skills).items() if lines]
 
 
 SCORE_GAP = 40

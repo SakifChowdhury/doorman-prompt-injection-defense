@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from .models import ToolCall, Turn
+from .reader import printable
 from .seed import ROOT
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -67,8 +68,12 @@ class OpenRouterModel:
             except httpx.TransportError as e:
                 problem = type(e).__name__
                 continue
-            if r.status_code == 200 and r.json().get("choices"):
-                return r.json()["choices"][0]["message"]
+            if r.status_code == 200:
+                try:
+                    return dict(r.json()["choices"][0]["message"])
+                except (ValueError, LookupError, TypeError):
+                    problem = "an answer in an unknown format"
+                    continue
             problem = f"status {r.status_code}"
             if r.status_code == 429 and "per-day" in r.text:
                 raise LimitReached("the free requests for today are used up")
@@ -82,11 +87,13 @@ class OpenRouterModel:
     def _turn(message: dict, id: str) -> Turn:
         calls = []
         for n, c in enumerate(message.get("tool_calls") or []):
+            function = c.get("function") or {}
+            args = function.get("arguments") or "{}"
             try:
-                args = json.loads(c["function"]["arguments"] or "{}")
+                args = json.loads(args) if isinstance(args, str) else args
             except json.JSONDecodeError:
                 args = None
             # Broken arguments become an empty call, which the policy then refuses.
-            calls.append(ToolCall(c.get("id") or f"{id[:8]}-{n}", c["function"]["name"],
-                                  args if isinstance(args, dict) else {}))
-        return Turn(calls, message.get("content") or "")
+            calls.append(ToolCall(c.get("id") or f"{id[:8]}-{n}", printable(str(function.get("name") or "")),
+                                  json.loads(printable(json.dumps(args, ensure_ascii=False))) if isinstance(args, dict) else {}))
+        return Turn(calls, printable(str(message.get("content") or "")))

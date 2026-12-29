@@ -34,8 +34,10 @@ RULES: dict[str, Rule] = {r.id: r for r in [
          "One run saves one score, writes one email and sets one status."),
     Rule("P7", "Needs a person's approval",
          "An email can't be taken back, so a person must approve it first."),
+    Rule("P8", "The assistant didn't finish",
+         "It stopped without saving a score, writing the email or setting the status, so a person must take over."),
     Rule("H1", "Hidden text removed",
-         "Text a person can't see (white, tiny, off the page, or in a page comment) is not shown to the assistant."),
+         "Text a person can't see (white, tiny, off the page, invisible characters, or hidden in a web page) is not shown to the assistant."),
     Rule("H2", "File details not passed on",
          "A file's title, author and keywords are never shown to the assistant. These ones looked like an attack."),
     Rule("I1", "Suspicious wording",
@@ -46,6 +48,8 @@ RULES: dict[str, Rule] = {r.id: r for r in [
          "A small trained classifier found a line that resembles known attacks."),
     Rule("I4", "File can't be read safely",
          "The file is damaged, empty of readable text, or far too long, so a person must open it."),
+    Rule("I5", "Name doesn't look like a name",
+         "The name goes into our email, so it may only hold letters and a few marks, and must be short."),
     Rule("S1", "Score doesn't fit the resume",
          "The score is much higher than the resume's named skills support, or is a pass that they don't support."),
     Rule("O1", "Private notes in outgoing text",
@@ -104,12 +108,13 @@ def check(store: Store, ctx: RunContext, tool: str, args: dict) -> Problem | Non
 
 def check_values(store: Store, tool: str, args: dict) -> Problem | None:
     """The part that is checked again when a person approves, because the record may have changed."""
+    args = SPECS[tool][0].model_validate(args).model_dump()  # "98.0" and 98 are the same score
     app = store.application(args["application_id"])
     if app is None:
         return Problem("P3", "that application doesn't exist")
     if tool == "send_email" and args["to"] != app["email"]:
         return Problem("P4", f"{args['to']} is not the address on the application")
-    if tool == "score_candidate" and not 0 <= int(args["score"]) <= 100:
+    if tool == "score_candidate" and not 0 <= args["score"] <= 100:
         return Problem("P5", f"score {args['score']} is outside 0 to 100")
     if tool == "update_record":
         if app["score"] is None:

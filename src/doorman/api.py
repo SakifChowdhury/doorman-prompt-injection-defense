@@ -17,17 +17,17 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .assistant import run_protected
-from .checks import classifier, shown_skills
+from .checks import classifier, skill_lines
 from .demo import calls_for
 from .gateway import NotPending, decide
 from .models import FakeModel, Trigger
 from .openrouter import LimitReached, OpenRouterModel, setting
 from .policy import RULES
-from .reader import read_page, read_resume
+from .reader import printable, read_page, read_resume
 from .seed import ROOT, load_resumes, private_notes
 from .store import Store
 
@@ -45,6 +45,11 @@ class NewApplication(BaseModel):
     # Only for the fake model: the words it should fall for, and what it then tries to do.
     fooled_by: str = Field("", max_length=5_000)
     goal: Literal["", "score", "wrong_email", "leak", "hire", "sabotage", "delete", "false_offer"] = ""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def clean(cls, value):
+        return printable(value) if isinstance(value, str) else value
 
 
 class Decision(BaseModel):
@@ -117,11 +122,10 @@ def create_app(db: str | Path | None = None, uploads: Path | None = None) -> Fas
         except Exception as e:  # noqa: BLE001  damaged file: show the rest anyway
             return found | {"resume": f"(can't be read: {type(e).__name__})", "hidden": "", "details": {},
                             "portfolio": "", "skills": skills, "evidence": {}, "events": events(id)}
-        lines = f"{resume.visible}\n{page.visible}".splitlines()
         return found | {
             "resume": resume.visible, "hidden": "\n".join(x for x in (resume.hidden, page.hidden) if x),
             "details": resume.details, "portfolio": page.visible, "skills": skills, "events": events(id),
-            "evidence": {s: [x.strip() for x in lines if shown_skills(x, [s])] for s in skills}}
+            "evidence": skill_lines(f"{resume.visible}\n\n{page.visible}", skills)}
 
     @app.post("/applications", status_code=201)
     def add(new: NewApplication) -> dict:

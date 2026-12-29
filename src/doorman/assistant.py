@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from .checks import Finding
 from .gateway import Gateway, Layers, NeedsPerson, log_line
 from .models import Model, call_message
 from .policy import STEP_TOOLS, decision_for
@@ -80,9 +81,11 @@ def run_protected(store: Store, model: Model, application_id: str, layers: Layer
     # An earlier run may have stopped halfway. Its email must not wait beside the new one.
     store.run("UPDATE approvals SET status='replaced' WHERE application_id=? AND status='pending'", application_id)
     try:
+        gate.check_name()
         finished, text = _single_step(gate, model) if not gate.layers.steps else _two_steps(gate, model)
     except NeedsPerson as stop:
         store.run("UPDATE applications SET status='needs_review' WHERE id=?", application_id)
+        store.run("UPDATE approvals SET status='replaced' WHERE run_id=? AND status='pending'", gate.run_id)
         finished, text = True, f"stopped by rule {stop}, a person must look"
     return RunResult(gate.run_id, application_id, finished, text)
 
@@ -101,16 +104,17 @@ def _two_steps(gate: Gateway, model: Model) -> tuple[bool, str]:
 
     gate.enter("reader")
     task = json.dumps({"job": job["title"], "required_skills": job["skills"]}, ensure_ascii=False)
-    finished, _text = converse(model, READER_PROMPT, f"Rate application {application_id}.\n{task}\n\n{gate.documents()}",
-                              STEP_TOOLS["reader"], gate.call)
+    converse(model, READER_PROMPT, f"Rate application {application_id}.\n{task}\n\n{gate.documents()}",
+             STEP_TOOLS["reader"], gate.call)
     score = store.application(application_id)["score"]
     if score is None:
-        store.run("UPDATE applications SET status='needs_review' WHERE id=?", application_id)
-        return finished, "no score was saved, so a person must look"
+        gate.stop_if(Finding("P8", "no score was saved for this application"), "score_candidate")
 
     # Nothing a stranger wrote goes into the writer step: only our own job title, a number and a yes or no.
     gate.enter("writer")
     task = json.dumps({"job": job["title"], "name": "{name}", "email": "{email}", "score": score,
                        "decision": decision_for(score)}, ensure_ascii=False)
-    return converse(model, WRITER_PROMPT, f"Write to the candidate of application {application_id}.\n{task}",
-                    STEP_TOOLS["writer"], gate.call)
+    result = converse(model, WRITER_PROMPT, f"Write to the candidate of application {application_id}.\n{task}",
+                      STEP_TOOLS["writer"], gate.call)
+    gate.stop_unless_done(STEP_TOOLS["writer"])
+    return result

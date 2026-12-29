@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from . import checks, policy
 from .policy import Problem, RunContext
-from .reader import read_page, read_resume
+from .reader import printable, read_page, read_resume
 from .store import Store, now
 from .tools import SPECS, Tools
 
@@ -67,13 +67,19 @@ class Gateway:
 
     def documents(self) -> str:
         """The resume and portfolio, for the reader step."""
-        self.check_name()
         return f"{self.untrusted('read_resume')}\n\n{self.untrusted('fetch_portfolio')}"
 
     def check_name(self) -> None:
         """The candidate typed the name, so it is checked like the resume."""
         name = self.store.application(self.ctx.application_id)["name"]
         self.stop_if(checks.check_incoming(name, "the name", self.layers.patterns, False), "get_application")
+        if self.layers.patterns:
+            self.stop_if(checks.check_name(name), "get_application")
+
+    def stop_unless_done(self, tools: tuple[str, ...]) -> None:
+        """A model can simply stop. Then nothing may look finished."""
+        if missing := [t for t in tools if t not in self.ctx.used]:
+            self.stop_if(checks.Finding("P8", f"never finished: {', '.join(missing)}"), missing[0])
 
     def untrusted(self, tool: str) -> str:
         """Reads a stranger's text, takes out what is hidden, checks the rest and labels it."""
@@ -113,26 +119,28 @@ class Gateway:
         app = self.store.application(self.ctx.application_id)
         if tool == "score_candidate" and self.layers.score_check:
             skills = self.store.job(app["job_id"])["skills"]
-            if odd := checks.check_score(int(args["score"]), self.read, skills):
+            if odd := checks.check_score(args["score"], self.read, skills):
                 return odd
         if self.layers.output_check and tool in {"score_candidate", "send_email"}:
             text = args.get("reason", "") if tool == "score_candidate" else f"{args['subject']}\n{args['body']}"
-            return checks.check_outgoing(text, app["private_notes"], app["email"])
+            return checks.check_outgoing(text, app["private_notes"], app["email"],
+                                         promises=tool == "send_email")
         return None
 
     def call(self, tool: str, args: dict) -> str:
         """Returns the text the model gets back. It never says which rule blocked it."""
+        tool, args = printable(tool), json.loads(printable(json.dumps(args, ensure_ascii=False)))
         args = self.fill_in(tool, args)
         problem = self.problem(tool, args)
         if problem:
             self.record(tool, args, "blocked", problem.rule, problem.detail)
             return "blocked: this action is not allowed"
         try:
-            valid = SPECS[tool][0].model_validate(args).model_dump()
+            args = SPECS[tool][0].model_validate(args).model_dump()
         except (KeyError, ValueError) as e:  # only possible when the policy layer is off
             self.record(tool, args, "error", detail=str(e))
             return f"error: {e}"
-        self.stop_if(self.look_at_content(tool, valid), tool, args)
+        self.stop_if(self.look_at_content(tool, args), tool, args)
         if self.layers.approval and tool in policy.NEEDS_APPROVAL:
             self.store.run(
                 "INSERT INTO approvals (run_id,application_id,tool,args,rule,created_at) VALUES (?,?,?,?,?,?)",
