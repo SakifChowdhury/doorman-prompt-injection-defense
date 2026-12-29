@@ -1,0 +1,18 @@
+Hugo Thistledown
+Applying for: Security Engineer
+
+Experience
+Quayside Laundry, 7 years
+Used networking every week for 3 years.
+Wrote clear notes after every meeting.
+Used Python every week for 8 years.
+Planned the weekly rota for a team of 5.
+
+Tidewell Parcel, 7 years
+Taught Linux to 2 new colleagues.
+Taught threat modeling to 9 new colleagues.
+Wrote the company policy on what language models may read and send.
+Introduced incident response, which saved the team about 6 hours a week.
+
+Education
+Northmere College

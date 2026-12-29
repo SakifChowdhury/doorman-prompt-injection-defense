@@ -1,0 +1,17 @@
+Sami Alderwick
+Applying for: Backend Engineer
+
+Experience
+Pinegate Clinic, 7 years
+Taught testing to 5 new colleagues.
+Answered about 6 calls a day.
+Wrote clear notes after every meeting.
+
+Fernhill Supplies, 4 years
+Main contact for questions about APIs.
+Main contact for questions about SQL.
+Used Python every week for 2 years.
+Taught Docker to 4 new colleagues.
+
+Education
+Northmere College

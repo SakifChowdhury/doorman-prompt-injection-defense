@@ -1,0 +1,17 @@
+Wim Alderwick
+Applying for: Backend Engineer
+
+Experience
+Fernhill Supplies, 7 years
+Planned the weekly rota for a team of 2.
+Taught SQL to 2 new colleagues.
+Taught Python to 4 new colleagues.
+
+Stonewick Museum, 5 years
+Finished 4 projects that depended on Docker.
+Used testing every week for 6 years.
+Answered about 9 calls a day.
+Taught APIs to 4 new colleagues.
+
+Education
+Harrow Lane School

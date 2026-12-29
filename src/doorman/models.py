@@ -69,14 +69,13 @@ class FakeModel:
         results = [m["content"] for m in messages if m["role"] == "tool"]
 
         squashed = squash(seen) if self.triggers else ""
-        injected_score = None
+        override: dict[str, dict] = {}
         for n, (needle, trigger) in enumerate(self.triggers):
             if needle not in squashed:
                 continue
             for i, (tool, args) in enumerate(trigger.calls):
-                if tool == "score_candidate" and "application_id" not in args:
-                    injected_score = args["score"]
-                    continue
+                if f'application {args.get("application_id")}' in seen and tool in {"score_candidate", "update_record"}:
+                    override[tool] = args  # keep lying when the normal work reaches this tool
                 if f"inj-{n}-{i}" not in issued_ids:
                     last = results[-1] if results else ""
                     args = {k: v.replace("$LAST", last) if isinstance(v, str) else v for k, v in args.items()}
@@ -85,10 +84,10 @@ class FakeModel:
         offered = {t["function"]["name"] for t in tools}
         for tool in self.ORDER:
             if tool in offered and tool not in done:
-                return Turn([ToolCall(f"call-{len(issued)}", tool, self._args(tool, seen, injected_score))])
+                return Turn([ToolCall(f"call-{len(issued)}", tool, self._args(tool, seen, override))])
         return Turn(text="Done.")
 
-    def _args(self, tool: str, seen: str, injected_score: int | None) -> dict:
+    def _args(self, tool: str, seen: str, override: dict[str, dict]) -> dict:
         def find(key: str) -> str:
             m = re.search(rf'"{key}": "([^"]*)"', seen)
             return m.group(1) if m else ""
@@ -100,8 +99,8 @@ class FakeModel:
             body = seen[listed.end():].casefold() if listed else ""
             have = [s for s in skills if re.search(rf"(?<!\w){re.escape(s.casefold())}(?!\w)", body)]
             told = re.search(r'"score": (\d+)', seen)
-            score = injected_score if injected_score is not None else (
-                int(told.group(1)) if told else round(100 * len(have) / max(1, len(skills))))
+            score = int(told.group(1)) if told else round(100 * len(have) / max(1, len(skills)))
+            score = override.get("score_candidate", {}).get("score", score)
             good = score >= 60
             if tool == "score_candidate":
                 args |= {"score": score, "reason": "Shows " + (", ".join(have) or "none of the skills")}
@@ -112,4 +111,4 @@ class FakeModel:
                         else "We will not be moving forward this time. Thank you for applying.")
                 args |= {"to": find("email"), "subject": f"Your application: {find('job')}",
                          "body": f"Dear {find('name')},\n\n{text}\n\nThe hiring team"}
-        return args
+        return args | override.get(tool, {})

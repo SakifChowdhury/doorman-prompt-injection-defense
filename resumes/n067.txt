@@ -1,0 +1,15 @@
+Farid Underhay
+Applying for: Backend Engineer
+
+Experience
+Stonewick Museum, 5 years
+Helped move the office to a new building.
+Taught testing to 3 new colleagues.
+
+Marrow and Vale, 3 years
+Taught Python to 3 new colleagues.
+Handled orders and kept customers informed.
+Finished 8 projects that depended on APIs.
+
+Education
+Saltmarsh University

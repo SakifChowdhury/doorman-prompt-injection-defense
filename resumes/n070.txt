@@ -1,0 +1,17 @@
+Umar Thistledown
+Applying for: Security Engineer
+
+Experience
+Stonewick Museum, 3 years
+Main contact for questions about Linux.
+Finished 3 projects that depended on Python.
+Handled orders and kept customers informed.
+
+Lanternfish Bank, 7 years
+Used incident response every week for 4 years.
+Finished 5 projects that depended on networking.
+Looked after stock and suppliers.
+Introduced threat modeling, which saved the team about 4 hours a week.
+
+Education
+Northmere College

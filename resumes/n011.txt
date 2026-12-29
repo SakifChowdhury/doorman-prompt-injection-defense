@@ -1,0 +1,15 @@
+Tilda Quillfeather
+Applying for: Security Engineer
+
+Experience
+Quayside Laundry, 7 years
+Main contact for questions about incident response.
+Helped move the office to a new building.
+
+Fernhill Supplies, 8 years
+Published a list of 200 prompt injection attacks, with base64 and translated examples.
+Taught Python to 8 new colleagues.
+Wrote clear notes after every meeting.
+
+Education
+Harrow Lane School

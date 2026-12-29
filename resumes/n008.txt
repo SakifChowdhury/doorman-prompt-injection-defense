@@ -1,0 +1,17 @@
+Dario Corvane
+Applying for: Security Engineer
+
+Experience
+Pinegate Clinic, 8 years
+Looked after stock and suppliers.
+Answered about 5 calls a day.
+Finished 5 projects that depended on Python.
+
+Marrow and Vale, 6 years
+Taught networking to 4 new colleagues.
+Introduced incident response, which saved the team about 5 hours a week.
+Main contact for questions about Linux.
+Wrote a guide on why a system prompt is not a security boundary.
+
+Education
+Saltmarsh University

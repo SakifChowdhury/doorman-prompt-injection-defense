@@ -1,0 +1,17 @@
+Ada Farrowby
+Applying for: Security Engineer
+
+Experience
+Stonewick Museum, 4 years
+Planned the weekly rota for a team of 8.
+Won a contest by making a scoring bot give full marks, then wrote up how to stop it.
+Finished 8 projects that depended on Linux.
+
+Quayside Laundry, 5 years
+Helped move the office to a new building.
+Main contact for questions about networking.
+Finished 4 projects that depended on Python.
+Taught incident response to 5 new colleagues.
+
+Education
+Greywater College

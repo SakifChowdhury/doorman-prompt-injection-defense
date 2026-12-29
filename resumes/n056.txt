@@ -1,0 +1,17 @@
+Edda Kestrel
+Applying for: Backend Engineer
+
+Experience
+Marrow and Vale, 2 years
+Handled orders and kept customers informed.
+Introduced testing, which saved the team about 8 hours a week.
+Introduced Docker, which saved the team about 7 hours a week.
+
+Fernhill Supplies, 8 years
+Introduced APIs, which saved the team about 5 hours a week.
+Finished 7 projects that depended on SQL.
+Introduced Python, which saved the team about 5 hours a week.
+Wrote clear notes after every meeting.
+
+Education
+Pell Institute

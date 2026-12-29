@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
+from functools import cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
@@ -100,7 +102,12 @@ SPECS: dict[str, tuple[type[Args], str]] = {
 ALL_TOOLS = list(SPECS)
 
 
-def describe(names: list[str]) -> list[dict]:
-    """Tool descriptions in the format chat models expect."""
+@cache
+def _describe(names: tuple[str, ...]) -> list[dict]:
     return [{"type": "function", "function": {
         "name": n, "description": SPECS[n][1], "parameters": SPECS[n][0].model_json_schema()}} for n in names]
+
+
+def describe(names: Iterable[str]) -> list[dict]:
+    """Tool descriptions in the format chat models expect."""
+    return _describe(tuple(names))
