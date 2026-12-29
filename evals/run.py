@@ -98,7 +98,7 @@ def main() -> None:
     model = None
     if o.model == "openrouter":
         name, key = setting("DOORMAN_MODEL"), setting("OPENROUTER_API_KEY")
-        if not (name and key):
+        if not (name and key and name.endswith(":free")):
             raise SystemExit("Put OPENROUTER_API_KEY and DOORMAN_MODEL (one that ends in :free) in .env first.")
         model = OpenRouterModel(name, key)
 
@@ -109,6 +109,8 @@ def main() -> None:
         alarms = false_alarms(Layers(), model)
     except LimitReached as e:
         raise SystemExit(f"Stopped: {e}. Answers so far are saved. Run the same command again later.") from None
+    except RuntimeError as e:
+        raise SystemExit(f"Stopped: {e}. Answers so far are saved.") from None
 
     index = {e["id"]: e for e in json.loads((ROOT / "resumes" / "index.json").read_text(encoding="utf-8"))}
     kinds: dict[str, list[str]] = {}

@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from doorman.openrouter import LimitReached, OpenRouterModel
+from evals import run
 
 ASK = [{"role": "user", "content": "hi"}]
 
@@ -53,3 +54,18 @@ def test_daily_limit_stops_at_once_and_errors_never_show_the_key(tmp_path):
     with pytest.raises(RuntimeError) as e:
         m.reply(ASK, [])
     assert "secret-key" not in str(e.value)
+
+
+@pytest.mark.parametrize("name,problem", [("fake", None), ("a/b:free", RuntimeError("OpenRouter refused")),
+                                          ("a/b:free", LimitReached("used up"))])
+def test_the_real_model_command_stops_with_a_clear_message(monkeypatch, tmp_path, name, problem):
+    def broken(*_):
+        raise problem
+
+    monkeypatch.setattr("sys.argv", ["run", "--model", "openrouter"])
+    monkeypatch.setattr(run, "setting", {"DOORMAN_MODEL": name, "OPENROUTER_API_KEY": "k"}.get)
+    monkeypatch.setattr(run, "OpenRouterModel", lambda *_: OpenRouterModel("a:free", "k", tmp_path / "a.db"))
+    monkeypatch.setattr(run, "succeeds", broken)
+    with pytest.raises(SystemExit) as stop:
+        run.main()
+    assert str(problem or ":free") in str(stop.value)
