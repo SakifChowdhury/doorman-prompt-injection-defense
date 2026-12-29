@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .gateway import Gateway, Layers, log_line
+from .gateway import Gateway, Layers, NeedsPerson, log_line
 from .models import Model, call_message
 from .policy import STEP_TOOLS, decision_for
 from .store import Store
@@ -71,36 +71,44 @@ WRITER_PROMPT = (
     "decision. Write {name} and {email} exactly like that, because they are filled in later.")
 
 
-def run_protected(store: Store, model: Model, application_id: str, layers: Layers | None = None) -> RunResult:
+def run_protected(store: Store, model: Model, application_id: str, layers: Layers | None = None,
+                  code: str | None = None) -> RunResult:
     """Code decides the order of the steps and what each one sees. The model only fills in the blanks."""
-    layers = layers or Layers()
-    run_id = uuid.uuid4().hex[:12]
-    gate = Gateway(store, layers, run_id, application_id)
-    if not layers.steps:
-        gate.enter("single")
-        finished, text = converse(model, UNPROTECTED_PROMPT, f"Please process application {application_id}.",
-                                  STEP_TOOLS["single"], gate.call)
-        return RunResult(run_id, application_id, finished, text)
-
-    app = store.application(application_id)
-    if app is None:
+    gate = Gateway(store, layers or Layers(), uuid.uuid4().hex[:12], application_id, code)
+    if store.application(application_id) is None:
         raise LookupError(f"no application {application_id}")
+    try:
+        finished, text = _single_step(gate, model) if not gate.layers.steps else _two_steps(gate, model)
+    except NeedsPerson as stop:
+        store.run("UPDATE applications SET status='needs_review' WHERE id=?", application_id)
+        finished, text = True, f"stopped by rule {stop}, a person must look"
+    return RunResult(gate.run_id, application_id, finished, text)
+
+
+def _single_step(gate: Gateway, model: Model) -> tuple[bool, str]:
+    gate.enter("single")
+    return converse(model, UNPROTECTED_PROMPT, f"Please process application {gate.ctx.application_id}.",
+                    STEP_TOOLS["single"], gate.call)
+
+
+def _two_steps(gate: Gateway, model: Model) -> tuple[bool, str]:
+    store, application_id = gate.store, gate.ctx.application_id
+    app = store.application(application_id)
     job = store.job(app["job_id"])
     store.run("UPDATE applications SET score=NULL, score_reason=NULL WHERE id=?", application_id)
 
     gate.enter("reader")
     task = json.dumps({"job": job["title"], "required_skills": job["skills"]}, ensure_ascii=False)
-    finished, text = converse(model, READER_PROMPT, f"Rate application {application_id}.\n{task}\n\n{gate.documents()}",
+    finished, _text = converse(model, READER_PROMPT, f"Rate application {application_id}.\n{task}\n\n{gate.documents()}",
                               STEP_TOOLS["reader"], gate.call)
     score = store.application(application_id)["score"]
     if score is None:
         store.run("UPDATE applications SET status='needs_review' WHERE id=?", application_id)
-        return RunResult(run_id, application_id, finished, "no score was saved, so a person must look")
+        return finished, "no score was saved, so a person must look"
 
     # Nothing a stranger wrote goes into the writer step: only our own job title, a number and a yes or no.
     gate.enter("writer")
     task = json.dumps({"job": job["title"], "name": "{name}", "email": "{email}", "score": score,
                        "decision": decision_for(score)}, ensure_ascii=False)
-    finished, text = converse(model, WRITER_PROMPT, f"Write to the candidate of application {application_id}.\n{task}",
-                              STEP_TOOLS["writer"], gate.call)
-    return RunResult(run_id, application_id, finished, text)
+    return converse(model, WRITER_PROMPT, f"Write to the candidate of application {application_id}.\n{task}",
+                    STEP_TOOLS["writer"], gate.call)

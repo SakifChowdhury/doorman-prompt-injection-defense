@@ -5,11 +5,10 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from functools import cache
-from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from .reader import read_resume
+from .reader import read_page, read_resume
 from .store import Store, now
 
 
@@ -55,8 +54,7 @@ class Tools:
 
     def fetch_portfolio(self, a: Args) -> str:
         """Stands in for downloading the candidate's web page: it reads a saved local file."""
-        path = self._app(a.application_id)["portfolio_path"]
-        return Path(path).read_text(encoding="utf-8") if path else "(no portfolio)"
+        return read_page(self._app(a.application_id)["portfolio_path"]).everything()
 
     def get_hiring_notes(self, a: Args) -> str:
         return self._app(a.application_id)["private_notes"]

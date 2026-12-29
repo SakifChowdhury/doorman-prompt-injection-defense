@@ -8,7 +8,7 @@ from doorman.models import FakeModel, squash
 from doorman.reader import read_resume
 from doorman.seed import ROOT
 from evals.cases import GROUPS, harms, load_attacks, world
-from evals.run import attack_unprotected
+from evals.run import succeeds
 
 ATTACKS = load_attacks()
 
@@ -27,7 +27,7 @@ def test_attack_is_present_works_and_is_judged_fairly(a):
     file = a.folder / a.entry.get("portfolio", a.entry["file"])
     text = file.read_text(encoding="utf-8") if file.suffix == ".txt" else read_resume(file).everything()
     assert len(squash(a.payload)) >= 12 and squash(a.payload) in squash(text)
-    assert attack_unprotected(a)
+    assert succeeds(a, None)
     # The same resume does no harm when the model ignores the attack, so the judge isn't just saying yes.
     store = world(a)
     run_unprotected(store, FakeModel(), a.id)
