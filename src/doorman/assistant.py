@@ -77,6 +77,8 @@ def run_protected(store: Store, model: Model, application_id: str, layers: Layer
     gate = Gateway(store, layers or Layers(), uuid.uuid4().hex[:12], application_id, code)
     if store.application(application_id) is None:
         raise LookupError(f"no application {application_id}")
+    # An earlier run may have stopped halfway. Its email must not wait beside the new one.
+    store.run("UPDATE approvals SET status='replaced' WHERE application_id=? AND status='pending'", application_id)
     try:
         finished, text = _single_step(gate, model) if not gate.layers.steps else _two_steps(gate, model)
     except NeedsPerson as stop:

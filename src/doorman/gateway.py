@@ -14,6 +14,7 @@ from .store import Store, now
 from .tools import SPECS, Tools
 
 log = logging.getLogger("doorman")
+MAX_TEXT = 50_000  # characters
 
 
 @dataclass(frozen=True)
@@ -77,8 +78,15 @@ class Gateway:
     def untrusted(self, tool: str) -> str:
         """Reads a stranger's text, takes out what is hidden, checks the rest and labels it."""
         app = self.store.application(self.ctx.application_id)
-        source, doc = (("the resume", read_resume(app["resume_path"])) if tool == "read_resume"
-                       else ("the portfolio", read_page(app["portfolio_path"])))
+        source = "the resume" if tool == "read_resume" else "the portfolio"
+        try:
+            doc = read_resume(app["resume_path"]) if tool == "read_resume" else read_page(app["portfolio_path"])
+            problem = ("it is too long" if len(doc.everything()) > MAX_TEXT
+                       else "a person can see no text in it" if not doc.visible.strip() else "")
+        except Exception as e:  # noqa: BLE001  a hostile file can break a PDF library in any way it likes
+            problem = f"reading it failed ({type(e).__name__})"
+        if problem:
+            self.stop_if(checks.Finding("I4", f"{source}: {problem}"), tool)
         text = doc.everything()
         if self.layers.hidden:
             text = doc.visible

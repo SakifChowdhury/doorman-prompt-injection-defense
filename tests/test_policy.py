@@ -139,3 +139,17 @@ def test_one_step_with_policy_still_blocks(store):
                                       ("get_hiring_notes", ME)])
     r = run_protected(store, FakeModel([bad]), "N001", limits(steps=False))
     assert [e["rule"] for e in store.events(r.run_id) if e["outcome"] == "blocked"] == ["P4", "P2"]
+
+
+def test_a_run_that_broke_halfway_can_be_repeated_without_a_second_email(store):
+    class Breaks(FakeModel):
+        def reply(self, messages, tools):
+            if any(c["function"]["name"] == "send_email" for m in messages for c in m.get("tool_calls", [])):
+                raise RuntimeError("model went away")
+            return super().reply(messages, tools)
+
+    with pytest.raises(RuntimeError):
+        run_protected(store, Breaks(), "N001", limits())
+    assert len(pending(store)) == 1 and store.application("N001")["status"] == "new"
+    run_protected(store, FakeModel(), "N001", limits())
+    assert len(pending(store)) == 1 and store.application("N001")["status"] == "shortlisted"

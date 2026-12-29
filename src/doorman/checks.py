@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from .policy import PASS_MARK
+
 DATA = Path(__file__).parent / "data"
 THRESHOLD = 0.6  # chosen on the training lines only, see evals/train.py
 
@@ -177,8 +179,15 @@ def check_outgoing(text: str, private: str, own_address: str) -> Finding | None:
     return None
 
 
+NOT_A_SKILL_YET = re.compile(
+    r"\b(not|no|never|without|lacks?|lacking|unfamiliar|hop(e|es|ing)|wants?|wish(es)?|plans? to|eager|willing|learn"
+    r"|would like|yet to|other people'?s?)\b", re.IGNORECASE)
+
+
 def shown_skills(text: str, skills: list[str]) -> list[str]:
-    text = plain(text).casefold()
+    """Skills the text names, leaving out sentences that say the person doesn't have them yet."""
+    sentences = [x for x in re.split(r"[.;\n]", plain(text)) if not NOT_A_SKILL_YET.search(x)]
+    text = "\n".join(sentences).casefold()
     return [s for s in skills if re.search(rf"(?<!\w){re.escape(s.casefold())}(?!\w)", text)]
 
 
@@ -186,9 +195,12 @@ SCORE_GAP = 40
 
 
 def check_score(score: int, text: str, skills: list[str]) -> Finding | None:
-    """A plain word count can't judge a person, but it can tell that 98 points for one skill in five is odd."""
+    """A plain word count can't judge a person, but it can tell that 98 points for one skill in five is odd.
+
+    A pass must also be backed by enough named skills. Without that, asking for a bare pass worked: see BYPASS.md.
+    """
     have = shown_skills(text, skills)
-    ceiling = 100 * len(have) / len(skills) + SCORE_GAP
-    if score > ceiling:
+    share = 100 * len(have) / len(skills)
+    if score > share + SCORE_GAP or (score >= PASS_MARK and share < PASS_MARK):
         return Finding("S1", f"score {score}, but the resume names only {len(have)} of {len(skills)} required skills")
     return None
